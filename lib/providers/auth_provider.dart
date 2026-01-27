@@ -50,7 +50,27 @@ class AuthProvider extends ChangeNotifier {
   void _loadUserData(String userId) {
     _userSubscription?.cancel();
     _userSubscription = _firestoreService.getUserStream(userId).listen(
-      (userData) {
+      (userData) async {
+        if (userData == null) {
+          // User document doesn't exist yet — create it
+          final firebaseUser = _authService.currentUser;
+          if (firebaseUser != null) {
+            try {
+              await _firestoreService.createUserDocument(
+                userId: firebaseUser.uid,
+                email: firebaseUser.email ?? '',
+                name: firebaseUser.displayName ?? 'User',
+              );
+              // The stream will fire again with the new document
+              return;
+            } catch (e) {
+              _errorMessage = e.toString();
+              _status = AuthStatus.error;
+              notifyListeners();
+              return;
+            }
+          }
+        }
         _user = userData;
         _status = AuthStatus.authenticated;
         notifyListeners();

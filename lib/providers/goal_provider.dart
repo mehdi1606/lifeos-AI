@@ -70,7 +70,6 @@ class GoalProvider extends ChangeNotifier {
       // Generate roadmap using Gemini
       final roadmapResult = await _geminiService.analyzeGoalAndCreateRoadmap(
         goalText: goalText,
-        userProfile: user,
         documents: documents,
         timelineMonths: timelineMonths,
       );
@@ -90,7 +89,7 @@ class GoalProvider extends ChangeNotifier {
         userId: user.id,
         title: generatedRoadmap.title.isNotEmpty ? generatedRoadmap.title : goalText,
         description: goalText,
-        timeline: generatedRoadmap.totalDurationMonths,
+        timelineMonths: generatedRoadmap.totalDurationMonths,
         status: 'active',
         createdAt: DateTime.now(),
         progressPercentage: 0,
@@ -174,14 +173,18 @@ class GoalProvider extends ChangeNotifier {
 
     try {
       // Update local state first for optimistic update
-      final updatedPhases = List<Phase>.from(_selectedRoadmap!.phases);
+      final updatedPhases = List<PhaseModel>.from(_selectedRoadmap!.phases);
       final phase = updatedPhases[phaseIndex];
 
       // Create updated milestones list with completion status
-      final updatedMilestones = List<String>.from(phase.milestones);
+      final updatedMilestones = List<MilestoneModel>.from(phase.milestones);
+      updatedMilestones[milestoneIndex] = updatedMilestones[milestoneIndex].copyWith(
+        isCompleted: completed,
+        completedAt: completed ? DateTime.now() : null,
+      );
 
       // Calculate new phase progress
-      final completedCount = phase.completedMilestones + (completed ? 1 : -1);
+      final completedCount = updatedMilestones.where((m) => m.isCompleted).length;
 
       // Update phase status based on completion
       String newStatus = phase.status;
@@ -195,7 +198,7 @@ class GoalProvider extends ChangeNotifier {
 
       updatedPhases[phaseIndex] = phase.copyWith(
         status: newStatus,
-        completedMilestones: completedCount,
+        milestones: updatedMilestones,
       );
 
       // Calculate overall progress

@@ -46,7 +46,6 @@ class AppRoutes {
 
   // Static routes
   static Map<String, WidgetBuilder> get routes => {
-        splash: (context) => const SplashScreen(),
         login: (context) => const LoginScreen(),
         register: (context) => const RegisterScreen(),
         forgotPassword: (context) => const ForgotPasswordScreen(),

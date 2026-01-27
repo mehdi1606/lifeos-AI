@@ -73,7 +73,7 @@ class TaskProvider extends ChangeNotifier {
   }
 
   Future<bool> generateWeeklyTasks({
-    required Phase currentPhase,
+    required PhaseModel currentPhase,
     required UserModel user,
     int? completedMilestones,
   }) async {
@@ -113,7 +113,7 @@ class TaskProvider extends ChangeNotifier {
 
   Future<bool> generateDailyTasks({
     required UserModel user,
-    Phase? currentPhase,
+    PhaseModel? currentPhase,
   }) async {
     _isGenerating = true;
     _errorMessage = null;

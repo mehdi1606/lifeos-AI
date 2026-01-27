@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(flutter pub get:*)",
+      "Bash(echo:*)",
+      "Bash(flutter build:*)",
+      "Bash(flutter clean:*)"
+    ]
+  }
+}

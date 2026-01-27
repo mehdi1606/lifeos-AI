@@ -38,7 +38,6 @@ class GeminiService {
   // Analyze goal and create personalized roadmap
   Future<GeminiResult<RoadmapModel>> analyzeGoalAndCreateRoadmap({
     required String goalText,
-    required UserModel user,
     List<DocumentModel>? documents,
     int? timelineMonths,
   }) async {
@@ -54,17 +53,12 @@ class GeminiService {
       final prompt = '''
 ${AppConstants.roadmapSystemPrompt}
 
-User Profile:
-- Name: ${user.name}
-- Profession: ${user.profession ?? 'Not specified'}
-- Available time per day: ${user.availableTimePerDay} minutes
-
 ${documentContext.isNotEmpty ? "User's Background (from documents):\n$documentContext\n" : ''}
 
 Goal: $goalText
 ${timelineMonths != null ? 'Preferred timeline: $timelineMonths months' : ''}
 
-Please create a detailed, personalized roadmap for achieving this goal. Consider the user's background and available time. Make it realistic and achievable.
+Please create a detailed, personalized roadmap for achieving this goal. Make it realistic and achievable.
 
 Respond ONLY with valid JSON in the specified format.
 ''';
@@ -86,12 +80,14 @@ Respond ONLY with valid JSON in the specified format.
 
       // Convert to RoadmapModel
       final phases = (jsonData['phases'] as List).map((phaseData) {
-        return Phase(
+        return PhaseModel(
           number: phaseData['number'] ?? 0,
           title: phaseData['title'] ?? '',
           description: phaseData['description'] ?? '',
           durationMonths: phaseData['durationMonths'] ?? phaseData['duration_months'] ?? 1,
-          milestones: List<String>.from(phaseData['milestones'] ?? []),
+          milestones: (phaseData['milestones'] as List? ?? [])
+              .map((m) => MilestoneModel(title: m.toString()))
+              .toList(),
           status: 'not_started',
         );
       }).toList();
@@ -99,6 +95,7 @@ Respond ONLY with valid JSON in the specified format.
       final roadmap = RoadmapModel(
         id: '',
         goalId: '',
+        userId: '',
         title: jsonData['title'] ?? goalText,
         description: jsonData['description'] ?? '',
         totalDurationMonths: jsonData['totalDurationMonths'] ??
@@ -115,7 +112,7 @@ Respond ONLY with valid JSON in the specified format.
 
   // Generate weekly tasks from current phase
   Future<GeminiResult<List<TaskModel>>> generateWeeklyTasks({
-    required Phase currentPhase,
+    required PhaseModel currentPhase,
     required UserModel user,
     int? completedMilestones,
   }) async {
@@ -177,7 +174,7 @@ Respond ONLY with valid JSON.
   Future<GeminiResult<List<TaskModel>>> generateDailyTasks({
     required UserModel user,
     required List<TaskModel> pendingTasks,
-    Phase? currentPhase,
+    PhaseModel? currentPhase,
   }) async {
     try {
       final pendingTasksText = pendingTasks.isNotEmpty

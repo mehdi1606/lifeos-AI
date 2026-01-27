@@ -214,7 +214,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                     children: [
                       _buildDetailRow(
                         'Timeline',
-                        '${goal.timeline} months',
+                        '${goal.timelineMonths} months',
                         Icons.calendar_today,
                         isDark,
                       ),

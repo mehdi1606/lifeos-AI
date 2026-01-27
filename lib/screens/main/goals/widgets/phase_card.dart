@@ -4,7 +4,7 @@ import '../../../../models/roadmap_model.dart';
 import '../../../../core/utils/helpers.dart';
 
 class PhaseCard extends StatefulWidget {
-  final Phase phase;
+  final PhaseModel phase;
   final bool isLast;
   final Function(int, bool) onMilestoneToggle;
 
@@ -196,7 +196,7 @@ class _PhaseCardState extends State<PhaseCard> {
                                       index < widget.phase.completedMilestones;
 
                                   return _MilestoneItem(
-                                    title: milestone,
+                                    title: milestone.title,
                                     isCompleted: isCompleted,
                                     onToggle: () {
                                       widget.onMilestoneToggle(

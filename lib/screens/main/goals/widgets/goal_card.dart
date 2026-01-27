@@ -118,7 +118,7 @@ class GoalCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  '${goal.timeline} months',
+                  '${goal.timelineMonths} months',
                   style: TextStyle(
                     fontSize: 13,
                     color: isDark

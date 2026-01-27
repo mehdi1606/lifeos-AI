@@ -27,10 +27,8 @@ class NotificationService {
       iOS: iosSettings,
     );
 
-    await _notifications.initialize(
-      initSettings,
-      onDidReceiveNotificationResponse: _onNotificationTapped,
-    );
+    await _notifications.initialize(initSettings,
+        onDidReceiveNotificationResponse: _onNotificationTapped);
 
     // Request permissions on iOS
     await _notifications

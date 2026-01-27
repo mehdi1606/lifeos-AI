@@ -5,7 +5,7 @@ class AppConstants {
   static const String appVersion = '1.0.0';
 
   // API Keys (Replace with your actual keys or use environment variables)
-  static const String geminiApiKey = 'YOUR_GEMINI_API_KEY';
+  static const String geminiApiKey = 'AIzaSyA55NthKuQe9vRI3-JDyXBq3C1BPmiXqvY';
 
   // Firebase Collections
   static const String usersCollection = 'users';
