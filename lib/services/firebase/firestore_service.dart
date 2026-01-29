@@ -60,11 +60,16 @@ class FirestoreService {
   }
 
   Future<void> updateUserDocument(String userId, Map<String, dynamic> updates) async {
-    updates['updatedAt'] = Timestamp.now();
-    await _firestore
-        .collection(AppConstants.usersCollection)
-        .doc(userId)
-        .update(updates);
+    try {
+      updates['updatedAt'] = Timestamp.now();
+      await _firestore
+          .collection(AppConstants.usersCollection)
+          .doc(userId)
+          .set(updates, SetOptions(merge: true));
+    } catch (e) {
+      print('Error updating user document: $e');
+      rethrow;
+    }
   }
 
   Future<void> deleteUserData(String userId) async {

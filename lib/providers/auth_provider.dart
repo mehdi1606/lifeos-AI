@@ -193,9 +193,19 @@ class AuthProvider extends ChangeNotifier {
     required String profession,
     required int availableTimePerDay,
   }) async {
-    if (_user == null) return false;
+    print('completeOnboarding called');
+    if (_user == null) {
+      print('User is null, cannot complete onboarding');
+      return false;
+    }
+
+    print('Setting loading state...');
+    _status = AuthStatus.loading;
+    _errorMessage = null;
+    notifyListeners();
 
     try {
+      print('Updating user document with userId: ${_user!.id}');
       await _firestoreService.updateUserDocument(_user!.id, {
         'profession': profession,
         'availableTimePerDay': availableTimePerDay,
@@ -204,9 +214,16 @@ class AuthProvider extends ChangeNotifier {
           'onboardingCompleted': true,
         },
       });
+      
+      print('User document updated successfully');
+      _status = AuthStatus.authenticated;
+      notifyListeners();
       return true;
     } catch (e) {
+      print('Error completing onboarding: $e');
       _errorMessage = e.toString();
+      _status = AuthStatus.error;
+      notifyListeners();
       return false;
     }
   }

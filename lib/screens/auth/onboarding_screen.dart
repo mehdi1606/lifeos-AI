@@ -18,6 +18,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final PageController _pageController = PageController();
   int _currentPage = 0;
   final int _totalPages = 5; // 4 intro pages + 1 setup page
+  bool _isLoading = false;
 
   // Profile setup controllers
   final _mainGoalController = TextEditingController();
@@ -58,23 +59,32 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       return;
     }
 
-    final authProvider = context.read<AuthProvider>();
-    final success = await authProvider.completeOnboarding(
-      mainGoal: _mainGoalController.text.trim(),
-      profession: _professionController.text.trim(),
-      availableTimePerDay: _timeOptions[_selectedTimeIndex],
-    );
+    setState(() => _isLoading = true);
 
-    if (!mounted) return;
-
-    if (success) {
-      AppRoutes.navigateAndClear(context, AppRoutes.main);
-    } else {
-      Helpers.showSnackBar(
-        context,
-        authProvider.errorMessage ?? 'Failed to complete setup',
-        isError: true,
+    try {
+      final authProvider = context.read<AuthProvider>();
+      final success = await authProvider.completeOnboarding(
+        mainGoal: _mainGoalController.text.trim(),
+        profession: _professionController.text.trim(),
+        availableTimePerDay: _timeOptions[_selectedTimeIndex],
       );
+
+      if (!mounted) return;
+
+      if (success) {
+        AppRoutes.navigateAndClear(context, AppRoutes.main);
+      } else {
+        setState(() => _isLoading = false);
+        Helpers.showSnackBar(
+          context,
+          authProvider.errorMessage ?? 'Failed to complete setup',
+          isError: true,
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      Helpers.showSnackBar(context, 'Error: $e', isError: true);
     }
   }
 
@@ -175,15 +185,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       suffixIcon: Icons.arrow_forward,
                     )
                   else
-                    Consumer<AuthProvider>(
-                      builder: (context, authProvider, child) {
-                        return CustomButton(
-                          text: 'Get Started',
-                          onPressed: _completeOnboarding,
-                          isLoading: authProvider.isLoading,
-                          icon: Icons.rocket_launch,
-                        );
-                      },
+                    CustomButton(
+                      text: 'Get Started',
+                      onPressed: _isLoading ? null : _completeOnboarding,
+                      isLoading: _isLoading,
+                      icon: Icons.rocket_launch,
                     ),
                 ],
               ),
