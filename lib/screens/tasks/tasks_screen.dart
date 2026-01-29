@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../config/theme/colors.dart';
 import '../../config/routes/app_routes.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/task_provider.dart';
+import '../../models/task_model.dart';
 import '../../core/utils/date_formatter.dart';
+import '../../core/utils/helpers.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/loading_indicator.dart';
 import 'widgets/task_card.dart';
@@ -186,53 +189,187 @@ class _TasksScreenState extends State<TasksScreen>
   void _showAddTaskDialog(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final titleController = TextEditingController();
+    final descriptionController = TextEditingController();
+    String selectedPriority = 'medium';
+    bool isLoading = false;
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) {
-        return Container(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(context).viewInsets.bottom,
-          ),
-          decoration: BoxDecoration(
-            color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text(
-                  'Add New Task',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return Container(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).viewInsets.bottom,
+              ),
+              decoration: BoxDecoration(
+                color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Add New Task',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.pop(context),
+                          icon: const Icon(Icons.close),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: titleController,
+                      autofocus: true,
+                      decoration: InputDecoration(
+                        hintText: 'What do you need to do?',
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        prefixIcon: const Icon(Icons.task_alt),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: descriptionController,
+                      maxLines: 2,
+                      decoration: InputDecoration(
+                        hintText: 'Description (optional)',
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        prefixIcon: const Icon(Icons.description),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    // Priority selector
+                    Text(
+                      'Priority',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: ['low', 'medium', 'high'].map((priority) {
+                        final isSelected = selectedPriority == priority;
+                        final color = priority == 'high'
+                            ? Colors.red
+                            : priority == 'medium'
+                                ? Colors.orange
+                                : Colors.green;
+                        return Expanded(
+                          child: GestureDetector(
+                            onTap: () {
+                              setDialogState(() {
+                                selectedPriority = priority;
+                              });
+                            },
+                            child: Container(
+                              margin: const EdgeInsets.only(right: 8),
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              decoration: BoxDecoration(
+                                color: isSelected ? color.withOpacity(0.2) : Colors.transparent,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: isSelected ? color : (isDark ? AppColors.borderDark : AppColors.borderLight),
+                                ),
+                              ),
+                              child: Text(
+                                priority[0].toUpperCase() + priority.substring(1),
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: isSelected ? color : (isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight),
+                                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 20),
+                    ElevatedButton(
+                      onPressed: isLoading
+                          ? null
+                          : () async {
+                              if (titleController.text.trim().isEmpty) {
+                                Helpers.showSnackBar(context, 'Please enter a task title', isError: true);
+                                return;
+                              }
+
+                              setDialogState(() => isLoading = true);
+
+                              final authProvider = context.read<AuthProvider>();
+                              final taskProvider = context.read<TaskProvider>();
+                              final userId = authProvider.userId;
+
+                              if (userId == null) {
+                                setDialogState(() => isLoading = false);
+                                return;
+                              }
+
+                              final task = TaskModel(
+                                id: '',
+                                userId: userId,
+                                title: titleController.text.trim(),
+                                description: descriptionController.text.trim(),
+                                priority: selectedPriority,
+                                status: 'todo',
+                                dueDate: DateTime.now(),
+                                createdAt: DateTime.now(),
+                              );
+
+                              final success = await taskProvider.createTask(task);
+
+                              if (!context.mounted) return;
+
+                              if (success) {
+                                Navigator.pop(context);
+                                Helpers.showSnackBar(context, 'Task created successfully');
+                              } else {
+                                setDialogState(() => isLoading = false);
+                                Helpers.showSnackBar(
+                                  context,
+                                  taskProvider.errorMessage ?? 'Failed to create task',
+                                  isError: true,
+                                );
+                              }
+                            },
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: isLoading
+                          ? const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text('Add Task'),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: titleController,
-                  autofocus: true,
-                  decoration: const InputDecoration(
-                    hintText: 'What do you need to do?',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                ElevatedButton(
-                  onPressed: () {
-                    // Add task logic here
-                    Navigator.pop(context);
-                  },
-                  child: const Text('Add Task'),
-                ),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         );
       },
     );

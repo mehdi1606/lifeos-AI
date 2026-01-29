@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as path;
 import '../services/firebase/firestore_service.dart';
 import '../services/firebase/storage_service.dart';
 import '../services/gemini/gemini_service.dart';
@@ -58,8 +59,8 @@ class DocumentProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      // Get file info
-      final filename = file.path.split('/').last;
+      // Get file info (use path.basename for cross-platform support)
+      final filename = path.basename(file.path);
       final fileType = Helpers.getFileType(filename);
       final fileSize = await file.length();
 

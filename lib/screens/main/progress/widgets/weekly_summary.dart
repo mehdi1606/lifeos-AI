@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:intl/intl.dart';
 import '../../../../config/theme/colors.dart';
+import '../../../../providers/task_provider.dart';
+import '../../../../providers/goal_provider.dart';
 
 class WeeklySummary extends StatelessWidget {
   const WeeklySummary({super.key});
@@ -8,7 +12,34 @@ class WeeklySummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Container(
+    // Calculate week range
+    final now = DateTime.now();
+    final weekdayOffset = now.weekday - 1;
+    final startOfWeek = now.subtract(Duration(days: weekdayOffset));
+    final endOfWeek = startOfWeek.add(const Duration(days: 6));
+    final dateFormat = DateFormat('MMM dd');
+    final weekRange = '${dateFormat.format(startOfWeek)} - ${dateFormat.format(endOfWeek)}, ${now.year}';
+
+    return Consumer2<TaskProvider, GoalProvider>(
+      builder: (context, taskProvider, goalProvider, child) {
+        final totalTasks = taskProvider.tasks.length;
+        final completedTasks = taskProvider.completedTasks.length;
+        final completionRate = totalTasks > 0 ? (completedTasks / totalTasks * 100).toStringAsFixed(0) : '0';
+        final activeGoals = goalProvider.activeGoals.length;
+
+        // Determine week status
+        final weekStatus = completedTasks > totalTasks * 0.8
+            ? 'Great Week!'
+            : completedTasks > totalTasks * 0.5
+                ? 'Good Progress'
+                : 'Keep Going!';
+        final statusColor = completedTasks > totalTasks * 0.8
+            ? AppColors.success
+            : completedTasks > totalTasks * 0.5
+                ? AppColors.warning
+                : AppColors.secondary;
+
+        return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: isDark ? AppColors.cardDark : AppColors.cardLight,
@@ -21,7 +52,7 @@ class WeeklySummary extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Jan 20 - Jan 26, 2026',
+                weekRange,
                 style: TextStyle(
                   fontSize: 14,
                   color: isDark
@@ -35,15 +66,15 @@ class WeeklySummary extends StatelessWidget {
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.success.withOpacity(0.1),
+                  color: statusColor.withOpacity(0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Text(
-                  'Great Week!',
+                child: Text(
+                  weekStatus,
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
-                    color: AppColors.success,
+                    color: statusColor,
                   ),
                 ),
               ),
@@ -57,7 +88,7 @@ class WeeklySummary extends StatelessWidget {
               Expanded(
                 child: _SummaryItem(
                   label: 'Tasks Completed',
-                  value: '28/30',
+                  value: '$completedTasks/$totalTasks',
                   icon: Icons.check_circle,
                   color: AppColors.success,
                 ),
@@ -65,9 +96,9 @@ class WeeklySummary extends StatelessWidget {
               const SizedBox(width: 16),
               Expanded(
                 child: _SummaryItem(
-                  label: 'Hours Spent',
-                  value: '18.5h',
-                  icon: Icons.schedule,
+                  label: 'Active Goals',
+                  value: '$activeGoals',
+                  icon: Icons.flag,
                   color: AppColors.secondary,
                 ),
               ),
@@ -79,7 +110,7 @@ class WeeklySummary extends StatelessWidget {
               Expanded(
                 child: _SummaryItem(
                   label: 'Completion Rate',
-                  value: '93%',
+                  value: '$completionRate%',
                   icon: Icons.trending_up,
                   color: AppColors.primary,
                 ),
@@ -87,9 +118,9 @@ class WeeklySummary extends StatelessWidget {
               const SizedBox(width: 16),
               Expanded(
                 child: _SummaryItem(
-                  label: 'Best Streak',
-                  value: '5 days',
-                  icon: Icons.local_fire_department,
+                  label: 'Pending Tasks',
+                  value: '${taskProvider.pendingTasks.length}',
+                  icon: Icons.pending_actions,
                   color: AppColors.warning,
                 ),
               ),
@@ -100,18 +131,18 @@ class WeeklySummary extends StatelessWidget {
           const Divider(),
           const SizedBox(height: 16),
 
-          // Achievement
+          // Achievement or motivational message
           Row(
             children: [
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: AppColors.warning.withOpacity(0.1),
+                  color: AppColors.primary.withOpacity(0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(
-                  Icons.emoji_events,
-                  color: AppColors.warning,
+                  Icons.lightbulb_outline,
+                  color: AppColors.primary,
                 ),
               ),
               const SizedBox(width: 12),
@@ -120,7 +151,7 @@ class WeeklySummary extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Top Achievement',
+                      'Quick Tip',
                       style: TextStyle(
                         fontSize: 12,
                         color: isDark
@@ -130,7 +161,9 @@ class WeeklySummary extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Completed Python basics module',
+                      completedTasks > 0
+                          ? 'Keep up the momentum! You\'re making great progress.'
+                          : 'Start with small tasks to build momentum.',
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
@@ -146,6 +179,8 @@ class WeeklySummary extends StatelessWidget {
           ),
         ],
       ),
+    );
+      },
     );
   }
 }

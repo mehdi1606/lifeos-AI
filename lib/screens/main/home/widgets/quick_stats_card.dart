@@ -63,19 +63,19 @@ class QuickStatsCard extends StatelessWidget {
                 color: isDark ? AppColors.borderDark : AppColors.borderLight,
               ),
 
-              // Streak
+              // Tasks Completed Today
               _StatItem(
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     const Icon(
-                      Icons.local_fire_department,
-                      color: AppColors.warning,
+                      Icons.check_circle,
+                      color: AppColors.success,
                       size: 28,
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      '5',
+                      '$completedCount',
                       style: TextStyle(
                         fontSize: 24,
                         fontWeight: FontWeight.bold,
@@ -86,7 +86,7 @@ class QuickStatsCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                label: 'Day Streak',
+                label: 'Done',
               ),
 
               // Divider
@@ -96,19 +96,19 @@ class QuickStatsCard extends StatelessWidget {
                 color: isDark ? AppColors.borderDark : AppColors.borderLight,
               ),
 
-              // Time spent
+              // Total tasks today
               _StatItem(
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      Icons.schedule,
+                      Icons.task_alt,
                       color: AppColors.secondary,
                       size: 24,
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      '2.5h',
+                      '$totalCount',
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
@@ -119,7 +119,7 @@ class QuickStatsCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                label: 'Today',
+                label: 'Total',
               ),
             ],
           ),

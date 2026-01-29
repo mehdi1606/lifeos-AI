@@ -4,7 +4,7 @@ class AppConstants {
   static const String appTagline = 'Your Intelligent Digital Brain';
   static const String appVersion = '1.0.0';
 
-  static const String geminiApiKey = 'AIzaSyDMXV_9_mP_I8kmIpijnN9BQioDhS1qBKA';
+  static const String geminiApiKey = 'AIzaSyAjOqa7eIoOHOFCAcI5UDV9WHaC7pbeP6A';
 
   // Firebase Collections
   static const String usersCollection = 'users';

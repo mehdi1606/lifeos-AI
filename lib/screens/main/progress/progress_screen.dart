@@ -26,38 +26,46 @@ class ProgressScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Overview cards
-            const Row(
-              children: [
-                Expanded(
-                  child: StatsCard(
-                    title: 'Tasks Done',
-                    value: '28',
-                    subtitle: 'this week',
-                    icon: Icons.task_alt,
-                    color: AppColors.success,
-                  ),
-                ),
-                SizedBox(width: 12),
-                Expanded(
-                  child: StatsCard(
-                    title: 'Time Spent',
-                    value: '18.5h',
-                    subtitle: 'this week',
-                    icon: Icons.schedule,
-                    color: AppColors.secondary,
-                  ),
-                ),
-                SizedBox(width: 12),
-                Expanded(
-                  child: StatsCard(
-                    title: 'Streak',
-                    value: '5',
-                    subtitle: 'days',
-                    icon: Icons.local_fire_department,
-                    color: AppColors.warning,
-                  ),
-                ),
-              ],
+            Consumer<TaskProvider>(
+              builder: (context, taskProvider, child) {
+                final completedTasks = taskProvider.completedTasks.length;
+                final totalTasks = taskProvider.tasks.length;
+                final pendingTasks = taskProvider.pendingTasks.length;
+
+                return Row(
+                  children: [
+                    Expanded(
+                      child: StatsCard(
+                        title: 'Completed',
+                        value: '$completedTasks',
+                        subtitle: 'tasks',
+                        icon: Icons.task_alt,
+                        color: AppColors.success,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: StatsCard(
+                        title: 'Pending',
+                        value: '$pendingTasks',
+                        subtitle: 'tasks',
+                        icon: Icons.pending_actions,
+                        color: AppColors.secondary,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: StatsCard(
+                        title: 'Total',
+                        value: '$totalTasks',
+                        subtitle: 'tasks',
+                        icon: Icons.list_alt,
+                        color: AppColors.warning,
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
 
             const SizedBox(height: 24),

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'package:provider/provider.dart';
 import '../../../../config/theme/colors.dart';
+import '../../../../providers/task_provider.dart';
 
 class CompletionChart extends StatelessWidget {
   const CompletionChart({super.key});
@@ -9,7 +11,12 @@ class CompletionChart extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Container(
+    return Consumer<TaskProvider>(
+      builder: (context, taskProvider, child) {
+        // Calculate tasks per day for the last 7 days
+        final weeklyData = _calculateWeeklyData(taskProvider);
+
+        return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: isDark ? AppColors.cardDark : AppColors.cardLight,
@@ -99,7 +106,7 @@ class CompletionChart extends StatelessWidget {
                     );
                   },
                 ),
-                barGroups: _generateBarGroups(),
+                barGroups: _generateBarGroups(weeklyData),
               ),
             ),
           ),
@@ -114,26 +121,50 @@ class CompletionChart extends StatelessWidget {
               const SizedBox(width: 24),
               _LegendItem(
                 color: AppColors.primary.withOpacity(0.3),
-                label: 'Planned',
+                label: 'Total',
               ),
             ],
           ),
         ],
       ),
     );
+      },
+    );
   }
 
-  List<BarChartGroupData> _generateBarGroups() {
-    // Sample data - in a real app, this would come from the provider
-    final completed = [5, 7, 4, 6, 8, 3, 2];
-    final planned = [6, 7, 6, 7, 8, 5, 4];
+  List<int> _calculateWeeklyData(TaskProvider taskProvider) {
+    final now = DateTime.now();
+    final weeklyCompleted = <int>[];
+
+    // Calculate completed tasks for each day of the current week
+    for (int i = 0; i < 7; i++) {
+      // Start from Monday of current week
+      final weekdayOffset = now.weekday - 1; // 0 for Monday
+      final startOfWeek = now.subtract(Duration(days: weekdayOffset));
+      final day = startOfWeek.add(Duration(days: i));
+
+      final completedOnDay = taskProvider.tasks.where((task) {
+        if (task.completedAt == null) return false;
+        return task.completedAt!.year == day.year &&
+            task.completedAt!.month == day.month &&
+            task.completedAt!.day == day.day;
+      }).length;
+
+      weeklyCompleted.add(completedOnDay);
+    }
+
+    return weeklyCompleted;
+  }
+
+  List<BarChartGroupData> _generateBarGroups(List<int> weeklyData) {
+    final maxValue = weeklyData.isEmpty ? 1 : weeklyData.reduce((a, b) => a > b ? a : b);
 
     return List.generate(7, (index) {
       return BarChartGroupData(
         x: index,
         barRods: [
           BarChartRodData(
-            toY: completed[index].toDouble(),
+            toY: weeklyData[index].toDouble(),
             color: AppColors.primary,
             width: 12,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),

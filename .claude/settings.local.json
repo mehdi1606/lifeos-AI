@@ -5,7 +5,12 @@
       "Bash(echo:*)",
       "Bash(flutter build:*)",
       "Bash(flutter clean:*)",
-      "Bash(dir:*)"
+      "Bash(dir:*)",
+      "Bash(flutter analyze:*)",
+      "Bash(flutter --version:*)",
+      "Bash(flutter.bat analyze:*)",
+      "Bash(flutter.bat pub:*)",
+      "Bash(flutter.bat build:*)"
     ]
   }
 }
