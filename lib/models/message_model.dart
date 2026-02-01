@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+enum MessageType { text, audio }
+
 class MessageModel {
   final String id;
   final String conversationId;
@@ -9,6 +11,9 @@ class MessageModel {
   final List<String>? attachments;
   final Map<String, dynamic>? metadata;
   final bool isError;
+  final MessageType messageType;
+  final String? audioUrl;
+  final int? audioDuration; // in seconds
 
   MessageModel({
     required this.id,
@@ -19,6 +24,9 @@ class MessageModel {
     this.attachments,
     this.metadata,
     this.isError = false,
+    this.messageType = MessageType.text,
+    this.audioUrl,
+    this.audioDuration,
   });
 
   factory MessageModel.fromJson(Map<String, dynamic> json, String id) {
@@ -33,6 +41,9 @@ class MessageModel {
           : null,
       metadata: json['metadata'],
       isError: json['isError'] ?? false,
+      messageType: json['messageType'] == 'audio' ? MessageType.audio : MessageType.text,
+      audioUrl: json['audioUrl'],
+      audioDuration: json['audioDuration'],
     );
   }
 
@@ -45,6 +56,9 @@ class MessageModel {
       'attachments': attachments,
       'metadata': metadata,
       'isError': isError,
+      'messageType': messageType == MessageType.audio ? 'audio' : 'text',
+      'audioUrl': audioUrl,
+      'audioDuration': audioDuration,
     };
   }
 
@@ -57,6 +71,9 @@ class MessageModel {
     List<String>? attachments,
     Map<String, dynamic>? metadata,
     bool? isError,
+    MessageType? messageType,
+    String? audioUrl,
+    int? audioDuration,
   }) {
     return MessageModel(
       id: id ?? this.id,
@@ -67,8 +84,13 @@ class MessageModel {
       attachments: attachments ?? this.attachments,
       metadata: metadata ?? this.metadata,
       isError: isError ?? this.isError,
+      messageType: messageType ?? this.messageType,
+      audioUrl: audioUrl ?? this.audioUrl,
+      audioDuration: audioDuration ?? this.audioDuration,
     );
   }
+
+  bool get isAudio => messageType == MessageType.audio;
 
   bool get isUser => role == 'user';
   bool get isAi => role == 'ai';

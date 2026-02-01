@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:path/path.dart' as path;
 import 'package:uuid/uuid.dart';
@@ -10,13 +12,30 @@ class StorageService {
   // Upload document file
   Future<StorageResult> uploadDocument(File file, String userId) async {
     try {
+      debugPrint('Starting upload for user: $userId');
+      debugPrint('File path: ${file.path}');
+
+      // Check if file exists
+      if (!await file.exists()) {
+        return StorageResult.failure('File does not exist at path: ${file.path}');
+      }
+
       final extension = path.extension(file.path);
       final filename = '${_uuid.v4()}$extension';
       final storagePath = 'users/$userId/documents/$filename';
 
+      debugPrint('Storage path: $storagePath');
+      debugPrint('Content type: ${_getContentType(extension)}');
+
+      // Read file as bytes for better compatibility
+      final Uint8List fileBytes = await file.readAsBytes();
+      debugPrint('File size: ${fileBytes.length} bytes');
+
       final ref = _storage.ref().child(storagePath);
-      final uploadTask = ref.putFile(
-        file,
+
+      // Upload using putData instead of putFile for better compatibility
+      final uploadTask = ref.putData(
+        fileBytes,
         SettableMetadata(
           contentType: _getContentType(extension),
           customMetadata: {
@@ -30,12 +49,13 @@ class StorageService {
       // Track upload progress
       uploadTask.snapshotEvents.listen((TaskSnapshot snapshot) {
         final progress = snapshot.bytesTransferred / snapshot.totalBytes;
-        // Progress can be used for UI updates
-        print('Upload progress: ${(progress * 100).toStringAsFixed(2)}%');
+        debugPrint('Upload progress: ${(progress * 100).toStringAsFixed(2)}%');
       });
 
       final snapshot = await uploadTask;
       final downloadUrl = await snapshot.ref.getDownloadURL();
+
+      debugPrint('Upload successful! URL: $downloadUrl');
 
       return StorageResult.success(
         downloadUrl: downloadUrl,
@@ -43,8 +63,11 @@ class StorageService {
         filename: filename,
       );
     } on FirebaseException catch (e) {
-      return StorageResult.failure(_getErrorMessage(e.code));
-    } catch (e) {
+      debugPrint('Firebase error: ${e.code} - ${e.message}');
+      return StorageResult.failure('Firebase error: ${e.code} - ${e.message}');
+    } catch (e, stackTrace) {
+      debugPrint('Upload error: $e');
+      debugPrint('Stack trace: $stackTrace');
       return StorageResult.failure('Failed to upload file: ${e.toString()}');
     }
   }
@@ -119,6 +142,63 @@ class StorageService {
     }
   }
 
+  // Upload audio file
+  Future<StorageResult> uploadAudio({
+    required File file,
+    required String userId,
+  }) async {
+    try {
+      debugPrint('Starting audio upload for user: $userId');
+      debugPrint('Audio file path: ${file.path}');
+
+      if (!await file.exists()) {
+        return StorageResult.failure('Audio file does not exist');
+      }
+
+      final extension = path.extension(file.path);
+      final filename = '${_uuid.v4()}$extension';
+      final storagePath = 'users/$userId/audio/$filename';
+
+      debugPrint('Audio storage path: $storagePath');
+
+      final Uint8List fileBytes = await file.readAsBytes();
+      debugPrint('Audio file size: ${fileBytes.length} bytes');
+
+      final ref = _storage.ref().child(storagePath);
+
+      final uploadTask = ref.putData(
+        fileBytes,
+        SettableMetadata(
+          contentType: _getContentType(extension),
+          customMetadata: {
+            'userId': userId,
+            'originalFilename': path.basename(file.path),
+            'uploadedAt': DateTime.now().toIso8601String(),
+            'type': 'audio',
+          },
+        ),
+      );
+
+      final snapshot = await uploadTask;
+      final downloadUrl = await snapshot.ref.getDownloadURL();
+
+      debugPrint('Audio upload successful! URL: $downloadUrl');
+
+      return StorageResult.success(
+        downloadUrl: downloadUrl,
+        storagePath: storagePath,
+        filename: filename,
+      );
+    } on FirebaseException catch (e) {
+      debugPrint('Firebase audio upload error: ${e.code} - ${e.message}');
+      return StorageResult.failure('Firebase error: ${e.code} - ${e.message}');
+    } catch (e, stackTrace) {
+      debugPrint('Audio upload error: $e');
+      debugPrint('Stack trace: $stackTrace');
+      return StorageResult.failure('Failed to upload audio: ${e.toString()}');
+    }
+  }
+
   // Delete file
   Future<StorageResult> deleteFile(String storagePath) async {
     try {
@@ -182,6 +262,16 @@ class StorageService {
         return 'application/msword';
       case '.docx':
         return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      case '.m4a':
+        return 'audio/mp4';
+      case '.mp3':
+        return 'audio/mpeg';
+      case '.wav':
+        return 'audio/wav';
+      case '.aac':
+        return 'audio/aac';
+      case '.ogg':
+        return 'audio/ogg';
       default:
         return 'application/octet-stream';
     }

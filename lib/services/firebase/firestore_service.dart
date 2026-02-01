@@ -466,6 +466,61 @@ class FirestoreService {
         .toList();
   }
 
+  Future<void> deleteConversation(String conversationId) async {
+    try {
+      // Delete all messages in the conversation
+      final messagesSnapshot = await _firestore
+          .collection(AppConstants.conversationsCollection)
+          .doc(conversationId)
+          .collection(AppConstants.messagesCollection)
+          .get();
+
+      final batch = _firestore.batch();
+
+      for (final doc in messagesSnapshot.docs) {
+        batch.delete(doc.reference);
+      }
+
+      // Delete the conversation document
+      batch.delete(_firestore
+          .collection(AppConstants.conversationsCollection)
+          .doc(conversationId));
+
+      await batch.commit();
+    } catch (e) {
+      print('Error deleting conversation: $e');
+      rethrow;
+    }
+  }
+
+  Future<void> clearConversationMessages(String conversationId) async {
+    try {
+      // Delete all messages in the conversation but keep the conversation
+      final messagesSnapshot = await _firestore
+          .collection(AppConstants.conversationsCollection)
+          .doc(conversationId)
+          .collection(AppConstants.messagesCollection)
+          .get();
+
+      final batch = _firestore.batch();
+
+      for (final doc in messagesSnapshot.docs) {
+        batch.delete(doc.reference);
+      }
+
+      // Reset message count
+      batch.update(
+        _firestore.collection(AppConstants.conversationsCollection).doc(conversationId),
+        {'messageCount': 0, 'lastMessageAt': Timestamp.now()},
+      );
+
+      await batch.commit();
+    } catch (e) {
+      print('Error clearing conversation messages: $e');
+      rethrow;
+    }
+  }
+
   // ==================== PROGRESS OPERATIONS ====================
 
   Future<void> saveProgressRecord(ProgressModel progress) async {

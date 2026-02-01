@@ -10,7 +10,8 @@
       "Bash(flutter --version:*)",
       "Bash(flutter.bat analyze:*)",
       "Bash(flutter.bat pub:*)",
-      "Bash(flutter.bat build:*)"
+      "Bash(flutter.bat build:*)",
+      "Bash(flutter run:*)"
     ]
   }
 }

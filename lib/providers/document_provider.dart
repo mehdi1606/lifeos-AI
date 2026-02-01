@@ -128,7 +128,18 @@ class DocumentProvider extends ChangeNotifier {
 
       return true;
     } catch (e) {
-      _errorMessage = e.toString();
+      // Provide more detailed error information
+      final errorDetails = e.toString();
+      if (errorDetails.contains('unauthorized') || errorDetails.contains('permission')) {
+        _errorMessage = 'Storage permission denied. Please update Firebase Storage rules in Firebase Console.';
+      } else if (errorDetails.contains('quota')) {
+        _errorMessage = 'Storage quota exceeded. Please check your Firebase plan.';
+      } else if (errorDetails.contains('network') || errorDetails.contains('SocketException')) {
+        _errorMessage = 'Network error. Please check your internet connection.';
+      } else {
+        _errorMessage = 'Upload failed: $errorDetails';
+      }
+      debugPrint('Document upload error: $e');
       _isUploading = false;
       notifyListeners();
       return false;

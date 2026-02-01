@@ -92,10 +92,22 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
       Helpers.showSnackBar(context, 'Document uploaded successfully');
       Navigator.pop(context);
     } else {
-      Helpers.showSnackBar(
-        context,
-        documentProvider.errorMessage ?? 'Failed to upload document',
-        isError: true,
+      // Show detailed error in a dialog
+      final errorMsg = documentProvider.errorMessage ?? 'Failed to upload document';
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Upload Error'),
+          content: SingleChildScrollView(
+            child: Text(errorMsg),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
       );
     }
   }

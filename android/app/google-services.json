@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "920329979417",
-    "project_id": "lifeos-ai-1a36a",
-    "storage_bucket": "lifeos-ai-1a36a.firebasestorage.app"
+    "project_number": "214058579388",
+    "project_id": "my-ai-test-c8648",
+    "storage_bucket": "my-ai-test-c8648.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:920329979417:android:3a6e14380e95d9e3854c88",
+        "mobilesdk_app_id": "1:214058579388:android:4de4070bc7a95d7a2a27b9",
         "android_client_info": {
           "package_name": "com.example.lifeos_ai"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyDZPWZ_HW0aeAR-cFPKg44T7Yjc-q8hKMo"
+          "current_key": "AIzaSyCuzrw2xEjayhiN41Ea_fAR3c4GDsnWdAE"
         }
       ],
       "services": {
