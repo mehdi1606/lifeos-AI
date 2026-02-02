@@ -5,7 +5,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:permission_handler/permission_handler.dart';
-
 class AudioService {
   static final AudioService _instance = AudioService._internal();
   factory AudioService() => _instance;
