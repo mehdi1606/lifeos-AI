@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:google_generative_ai/google_generative_ai.dart';
 import '../../config/constants.dart';
 import '../../models/user_model.dart';
@@ -292,6 +293,71 @@ Respond helpfully and concisely. Use markdown formatting where appropriate.
       return GeminiResult.success(responseText);
     } catch (e) {
       return GeminiResult.failure('Error: ${e.toString()}');
+    }
+  }
+
+  // Chat with audio input - Gemini processes the audio directly
+  Future<GeminiResult<String>> chatWithAudio({
+    required Uint8List audioBytes,
+    required String mimeType,
+    required UserModel user,
+    List<MessageModel>? conversationHistory,
+    List<DocumentModel>? documents,
+  }) async {
+    try {
+      // Build context from conversation history
+      final historyContext = conversationHistory != null && conversationHistory.isNotEmpty
+          ? conversationHistory
+              .take(10)
+              .map((m) {
+                if (m.isAudio) {
+                  return '${m.isUser ? 'User' : 'Assistant'}: [Voice Message]';
+                }
+                return '${m.isUser ? 'User' : 'Assistant'}: ${m.content}';
+              })
+              .join('\n\n')
+          : '';
+
+      // Build context from documents
+      final documentContext = documents != null && documents.isNotEmpty
+          ? documents
+              .where((d) => d.summary != null || d.textContent != null)
+              .take(3)
+              .map((d) => 'Document "${d.filename}": ${d.summary ?? d.textContent?.substring(0, 500) ?? ''}')
+              .join('\n\n')
+          : '';
+
+      final systemPrompt = '''
+${AppConstants.chatSystemPrompt}
+
+User Profile:
+- Name: ${user.name}
+- Profession: ${user.profession ?? 'Not specified'}
+
+${documentContext.isNotEmpty ? "User's Documents:\n$documentContext\n" : ''}
+
+${historyContext.isNotEmpty ? "Conversation History:\n$historyContext\n" : ''}
+
+The user has sent a voice message. Listen to the audio and respond helpfully and concisely. Use markdown formatting where appropriate.
+''';
+
+      // Create content with audio
+      final response = await _chatModel.generateContent([
+        Content.multi([
+          TextPart(systemPrompt),
+          DataPart(mimeType, audioBytes),
+        ]),
+      ]);
+
+      final responseText = response.text;
+
+      if (responseText == null || responseText.isEmpty) {
+        return GeminiResult.failure('Failed to process audio. Please try again.');
+      }
+
+      return GeminiResult.success(responseText);
+    } catch (e) {
+      return GeminiResult.failure('Error processing audio: ${e.toString()}');
     }
   }
 

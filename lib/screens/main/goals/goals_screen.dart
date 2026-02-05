@@ -10,6 +10,67 @@ import 'widgets/goal_card.dart';
 class GoalsScreen extends StatelessWidget {
   const GoalsScreen({super.key});
 
+  Widget _buildNewGoalButton(BuildContext context, bool isDark) {
+    return GestureDetector(
+      onTap: () {
+        AppRoutes.navigateTo(context, AppRoutes.createGoal);
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF6366F1).withOpacity(0.4),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
+              spreadRadius: 0,
+            ),
+            BoxShadow(
+              color: const Color(0xFF8B5CF6).withOpacity(0.2),
+              blurRadius: 24,
+              offset: const Offset(0, 12),
+              spreadRadius: -4,
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.2),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Icon(
+                Icons.add_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 12),
+            const Text(
+              'New Goal',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.3,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -131,13 +192,7 @@ class GoalsScreen extends StatelessWidget {
           );
         },
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {
-          AppRoutes.navigateTo(context, AppRoutes.createGoal);
-        },
-        icon: const Icon(Icons.add),
-        label: const Text('New Goal'),
-      ),
+      floatingActionButton: _buildNewGoalButton(context, isDark),
     );
   }
 }

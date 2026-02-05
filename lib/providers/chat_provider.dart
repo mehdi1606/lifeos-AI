@@ -2,8 +2,6 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
-import 'package:speech_to_text/speech_to_text.dart';
-import 'package:speech_to_text/speech_recognition_result.dart';
 import '../services/firebase/firestore_service.dart';
 import '../services/firebase/storage_service.dart';
 import '../services/gemini/gemini_service.dart';
@@ -17,7 +15,6 @@ class ChatProvider extends ChangeNotifier {
   final StorageService _storageService = StorageService();
   final GeminiService _geminiService = GeminiService();
   final AudioService _audioService = AudioService();
-  final SpeechToText _speechToText = SpeechToText();
   final Uuid _uuid = const Uuid();
 
   List<MessageModel> _messages = [];
@@ -27,12 +24,10 @@ class ChatProvider extends ChangeNotifier {
   bool _isSending = false;
   bool _isRecording = false;
   bool _isTranscribing = false;
-  bool _speechEnabled = false;
   int _recordingDuration = 0;
-  String _currentTranscription = '';
   String? _errorMessage;
   StreamSubscription? _messagesSubscription;
-  
+
   // Timer for recording duration display
   Timer? _durationTimer;
 
@@ -44,7 +39,6 @@ class ChatProvider extends ChangeNotifier {
   bool get isRecording => _isRecording;
   bool get isTranscribing => _isTranscribing;
   int get recordingDuration => _recordingDuration;
-  String get currentTranscription => _currentTranscription;
   String? get errorMessage => _errorMessage;
   AudioService get audioService => _audioService;
 
@@ -54,23 +48,6 @@ class ChatProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      // Initialize speech recognition
-      _speechEnabled = await _speechToText.initialize(
-        onError: (error) {
-          debugPrint('Speech error: ${error.errorMsg}');
-        },
-        onStatus: (status) {
-          debugPrint('Speech status: $status');
-        },
-      );
-      debugPrint('Speech recognition enabled: $_speechEnabled');
-      
-      // List available locales
-      if (_speechEnabled) {
-        final locales = await _speechToText.locales();
-        debugPrint('Available locales: ${locales.map((l) => l.localeId).join(', ')}');
-      }
-
       // Get or create conversation
       final conversation = await _firestoreService.getOrCreateConversation(userId);
       _conversationId = conversation?.id;
@@ -211,64 +188,57 @@ class ChatProvider extends ChangeNotifier {
     );
   }
 
-  // ==================== SPEECH-TO-TEXT ONLY (NO AUDIO RECORDING) ====================
+  // ==================== VOICE RECORDING (AUDIO ONLY) ====================
 
-  /// Start speech recognition ONLY - no audio file recording
+  // Store audio file path during recording
+  String? _currentAudioPath;
+
+  /// Start audio recording only (no speech-to-text to avoid microphone conflicts)
   Future<bool> startRecording() async {
-    if (!_speechEnabled) {
-      _errorMessage = 'Speech recognition not available on this device';
-      notifyListeners();
-      return false;
-    }
-
     try {
-      _currentTranscription = '';
       _errorMessage = null;
       _recordingDuration = 0;
-      
-      // Start listening for speech
-      await _speechToText.listen(
-        onResult: _onSpeechResult,
-        listenFor: const Duration(minutes: 2), // Listen for up to 2 minutes
-        pauseFor: const Duration(seconds: 10), // Pause after 10 seconds of silence
-        partialResults: true,
-        localeId: 'en_US', // Change to 'ar_SA' for Arabic, 'fr_FR' for French, etc.
-        listenMode: ListenMode.dictation,
-      );
+      _currentAudioPath = null;
+
+      // Start audio recording
+      final audioPath = await _audioService.startRecording();
+      if (audioPath == null) {
+        _errorMessage = 'Failed to start audio recording. Please check microphone permissions.';
+        notifyListeners();
+        return false;
+      }
+      _currentAudioPath = audioPath;
+      debugPrint('Audio recording started: $audioPath');
 
       _isRecording = true;
-      
+
       // Start duration timer
       _durationTimer?.cancel();
       _durationTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
         _recordingDuration++;
         notifyListeners();
       });
-      
+
       notifyListeners();
-      debugPrint('Speech recognition started (speech-only mode)');
+      debugPrint('Voice recording started');
       return true;
     } catch (e) {
-      debugPrint('Error starting speech recognition: $e');
-      _errorMessage = 'Failed to start speech recognition: $e';
+      debugPrint('Error starting recording: $e');
+      _errorMessage = 'Failed to start recording: $e';
+      // Clean up if audio was started
+      await _audioService.cancelRecording();
+      _currentAudioPath = null;
       notifyListeners();
       return false;
     }
   }
 
-  /// Called when speech recognition gets results
-  void _onSpeechResult(SpeechRecognitionResult result) {
-    _currentTranscription = result.recognizedWords;
-    debugPrint('Transcription: $_currentTranscription (final: ${result.finalResult})');
-    notifyListeners();
-  }
-
-  /// Stop recording and send transcribed text to Gemini
+  /// Stop recording, save audio message, and send audio directly to Gemini
   Future<bool> stopRecordingAndSend({
     required UserModel user,
     List<DocumentModel>? documents,
   }) async {
-    if (_conversationId == null) {
+    if (_conversationId == null || _userId == null) {
       _errorMessage = 'Chat not initialized';
       notifyListeners();
       return false;
@@ -278,79 +248,126 @@ class ChatProvider extends ChangeNotifier {
     _durationTimer?.cancel();
     _durationTimer = null;
 
+    final audioDuration = _recordingDuration;
     _isRecording = false;
     _isTranscribing = true;
     notifyListeners();
 
     try {
-      // Stop speech recognition
-      await _speechToText.stop();
-      
-      // Wait a moment for final results
-      await Future.delayed(const Duration(milliseconds: 300));
-      
-      final transcription = _currentTranscription.trim();
-      debugPrint('Final transcription: "$transcription"');
+      // Stop audio recording
+      final audioResult = await _audioService.stopRecording();
+      debugPrint('Audio recording stopped: $audioResult');
 
-      _isTranscribing = false;
-
-      // Check if we have transcription
-      if (transcription.isEmpty) {
-        _errorMessage = 'Could not hear you. Please speak clearly and try again.';
+      if (audioResult == null || audioResult['path'] == null) {
+        _errorMessage = 'Recording failed. Please try again.';
+        _isTranscribing = false;
         _recordingDuration = 0;
         notifyListeners();
         return false;
       }
 
-      // Create user message with transcribed text
+      final audioFile = File(audioResult['path']);
+
+      // Check if file exists and has content
+      if (!await audioFile.exists()) {
+        _errorMessage = 'Audio file not found. Please try again.';
+        _isTranscribing = false;
+        _recordingDuration = 0;
+        notifyListeners();
+        return false;
+      }
+
+      final fileSize = await audioFile.length();
+      debugPrint('Audio file size: $fileSize bytes');
+
+      if (fileSize < 1000) {
+        _errorMessage = 'Recording too short. Please speak longer.';
+        _isTranscribing = false;
+        _recordingDuration = 0;
+        await audioFile.delete().catchError((_) {});
+        notifyListeners();
+        return false;
+      }
+
+      // Read audio bytes for Gemini
+      final audioBytes = await audioFile.readAsBytes();
+      debugPrint('Audio bytes read: ${audioBytes.length}');
+
+      _isTranscribing = false;
+      _isSending = true;
+      _recordingDuration = 0;
+      notifyListeners();
+
+      // Upload audio file to Firebase Storage
+      String? audioUrl;
+      final uploadResult = await _storageService.uploadAudio(
+        file: audioFile,
+        userId: _userId!,
+      );
+      if (uploadResult.isSuccess) {
+        audioUrl = uploadResult.downloadUrl;
+        debugPrint('Audio uploaded: $audioUrl');
+      } else {
+        debugPrint('Failed to upload audio: ${uploadResult.errorMessage}');
+      }
+
+      // Clean up local file after upload
+      try {
+        await audioFile.delete();
+        debugPrint('Local audio file deleted');
+      } catch (e) {
+        debugPrint('Failed to delete local audio file: $e');
+      }
+
+      // Create and save user audio message FIRST
       final userMessage = MessageModel(
         id: _uuid.v4(),
         conversationId: _conversationId!,
         role: 'user',
-        content: transcription,
+        content: '', // No text content for audio messages
         timestamp: DateTime.now(),
-        metadata: {
-          'isVoiceMessage': true,
-        },
+        messageType: MessageType.audio,
+        audioUrl: audioUrl,
+        audioDuration: audioDuration,
       );
-
       await _firestoreService.saveMessage(userMessage);
+      debugPrint('User audio message saved to Firestore');
 
-      // Clear state
-      _currentTranscription = '';
-      _recordingDuration = 0;
-
-      // Send to Gemini
-      _isSending = true;
-      notifyListeners();
-
+      // Send audio directly to Gemini for processing
       final recentMessages = _messages.length > 10
           ? _messages.sublist(_messages.length - 10)
           : _messages;
 
-      final result = await _geminiService.chatWithContext(
-        userMessage: transcription,
+      debugPrint('Sending audio to Gemini...');
+      final result = await _geminiService.chatWithAudio(
+        audioBytes: audioBytes,
+        mimeType: 'audio/mp4', // m4a format
         user: user,
         conversationHistory: recentMessages,
         documents: documents,
       );
 
       if (!result.isSuccess || result.data == null) {
+        debugPrint('Gemini error: ${result.errorMessage}');
         final errorMessage = MessageModel(
           id: _uuid.v4(),
           conversationId: _conversationId!,
           role: 'ai',
-          content: result.errorMessage ?? 'Sorry, I encountered an error. Please try again.',
+          content: result.errorMessage ?? 'Sorry, I could not process your voice message. Please try again.',
           timestamp: DateTime.now(),
           isError: true,
         );
         await _firestoreService.saveMessage(errorMessage);
 
         _isSending = false;
+        _currentAudioPath = null;
         notifyListeners();
         return false;
       }
 
+      debugPrint('Gemini response received: ${result.data!.substring(0, 50)}...');
+
+      // Save AI response
       final aiMessage = MessageModel(
         id: _uuid.v4(),
         conversationId: _conversationId!,
@@ -358,18 +375,21 @@ class ChatProvider extends ChangeNotifier {
         content: result.data!,
         timestamp: DateTime.now(),
       );
-
       await _firestoreService.saveMessage(aiMessage);
+      debugPrint('AI response saved to Firestore');
 
       _isSending = false;
+      _currentAudioPath = null;
       notifyListeners();
       return true;
     } catch (e) {
+      debugPrint('Error in stopRecordingAndSend: $e');
       _errorMessage = e.toString();
       _isRecording = false;
       _isTranscribing = false;
       _isSending = false;
       _recordingDuration = 0;
+      _currentAudioPath = null;
       notifyListeners();
       return false;
     }
@@ -380,12 +400,12 @@ class ChatProvider extends ChangeNotifier {
     try {
       _durationTimer?.cancel();
       _durationTimer = null;
-      await _speechToText.stop();
-      
+      await _audioService.cancelRecording();
+
       _isRecording = false;
       _isTranscribing = false;
-      _currentTranscription = '';
       _recordingDuration = 0;
+      _currentAudioPath = null;
       notifyListeners();
     } catch (e) {
       debugPrint('Error cancelling recording: $e');
@@ -472,7 +492,6 @@ class ChatProvider extends ChangeNotifier {
   void dispose() {
     _messagesSubscription?.cancel();
     _durationTimer?.cancel();
-    _speechToText.stop();
     _audioService.dispose();
     super.dispose();
   }

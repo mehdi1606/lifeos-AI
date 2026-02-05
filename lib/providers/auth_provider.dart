@@ -233,6 +233,10 @@ class AuthProvider extends ChangeNotifier {
     return _user!.preferences['onboardingCompleted'] == true;
   }
 
+  Future<bool> updateAvailableTime(int minutes) async {
+    return updateProfile(availableTimePerDay: minutes);
+  }
+
   Future<bool> deleteAccount() async {
     _status = AuthStatus.loading;
     notifyListeners();
